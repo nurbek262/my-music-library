@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Music Library</title>
+<style>
+:root{--bg:#111315;--panel:#1b1f22;--panel2:#23282c;--text:#f2eee7;--muted:#a6a39d;--line:#343a3e;--gold:#d5a15f;--red:#d87979}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--text);border-radius:10px;padding:10px 14px}button.primary{background:var(--gold);border-color:var(--gold);color:#191613;font-weight:700}button.danger{color:#ffaaaa}
+.wrap{max-width:1180px;margin:auto;padding:24px}.top{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:13px;background:#392d20;color:var(--gold);display:grid;place-items:center;font-size:22px}
+h1{font-size:24px;margin:0}h2{font-size:20px;margin:0 0 12px}.sub{color:var(--muted);font-size:13px}.actions{display:flex;gap:8px;flex-wrap:wrap}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;margin-top:22px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px;min-width:0}
+.search{width:100%;margin:12px 0}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-size:13px;color:var(--muted)}input,textarea,select{width:100%;background:#111518;border:1px solid var(--line);color:var(--text);border-radius:9px;padding:10px}textarea{min-height:190px;resize:vertical}
+.track{display:block;width:100%;text-align:left;margin:7px 0;padding:12px}.track.active{border-color:var(--gold);background:#30271e}.track strong{display:block}.track small{color:var(--muted)}.empty{color:var(--muted);padding:28px 8px;text-align:center}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0}.tabs button.active{border-color:var(--gold);color:var(--gold)}
+.lyrics{white-space:pre-wrap;line-height:1.85;background:#111518;border:1px solid var(--line);padding:16px;border-radius:12px;min-height:160px}
+.note{background:#29251f;border-left:3px solid var(--gold);padding:12px;border-radius:8px;white-space:pre-wrap}
+.hidden{display:none!important}.status{font-size:12px;color:var(--muted)}.auth{max-width:480px;margin:9vh auto}.auth h2{margin-bottom:8px}.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.split{display:flex;justify-content:space-between;align-items:center;gap:10px}
+@media(max-width:800px){.wrap{padding:14px}.layout{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.top{align-items:flex-start}}
+</style>
+</head>
+<body>
+<div class="wrap">
+ <header class="top">
+  <div class="brand"><div class="logo">♫</div><div><h1>My Music Library</h1><div class="sub">Личная библиотека текстов, переводов и заметок</div></div></div>
+  <div class="actions"><span id="userLabel" class="status"></span><button id="logoutBtn" class="hidden">Выйти</button><button id="settingsBtn">Настройки подключения</button></div>
+ </header>
+ <section id="setup" class="panel hidden" style="margin-top:20px">
+  <h2>Подключение облачной базы</h2>
+  <p class="sub">Вставь URL проекта Supabase и публичный anon key. Эти значения можно найти в настройках проекта Supabase → API.</p>
+  <div class="field"><label>Supabase Project URL</label><input id="sbUrl" placeholder="https://xxxx.supabase.co"></div>
+  <div class="field"><label>Supabase anon/public key</label><textarea id="sbKey" style="min-height:80px" placeholder="eyJ..."></textarea></div>
+  <div class="toolbar"><button class="primary" id="saveSetup">Сохранить подключение</button><button id="closeSetup">Закрыть</button></div>
+  <p class="sub">Не вставляй сюда service_role key. Используй только anon/public key. Таблицу и правила доступа настрой по инструкции из архива.</p>
+ </section>
+ <section id="auth" class="panel auth hidden">
+  <h2>Вход в библиотеку</h2><p class="sub">Войди по email или создай личный аккаунт.</p>
+  <div class="field"><label>Email</label><input id="email" type="email" autocomplete="username"></div>
+  <div class="field"><label>Пароль</label><input id="password" type="password" autocomplete="current-password"></div>
+  <div class="toolbar"><button class="primary" id="signIn">Войти</button><button id="signUp">Создать аккаунт</button></div>
+  <div id="authMsg" class="status"></div>
+ </section>
+ <main id="app" class="layout hidden">
+  <aside class="panel">
+   <div class="split"><h2>Мои песни</h2><button class="primary" id="newTrack">＋ Добавить</button></div>
+   <input class="search" id="search" placeholder="Поиск по названию или исполнителю…">
+   <div id="trackList"></div>
+   <div class="status" id="count"></div>
+  </aside>
+  <section class="panel">
+   <div id="welcome" class="empty">Выбери песню слева или добавь новую.</div>
+   <form id="editor" class="hidden">
+    <div class="split"><h2 id="editorHeading">Новая песня</h2><div class="toolbar"><button type="button" id="deleteTrack" class="danger hidden">Удалить</button><button class="primary" type="submit">Сохранить</button></div></div>
+    <div class="grid2">
+     <div class="field"><label>Название трека *</label><input id="title" required></div>
+     <div class="field"><label>Исполнитель</label><input id="artist"></div>
+     <div class="field"><label>Альбом</label><input id="album"></div>
+     <div class="field"><label>Год</label><input id="year" inputmode="numeric"></div>
+     <div class="field"><label>Язык оригинала</label><input id="language" placeholder="Например, English"></div>
+     <div class="field"><label>Жанр</label><input id="genre"></div>
+    </div>
+    <div class="field"><label>Оригинальный текст</label><textarea id="original" placeholder="Вставь текст песни…"></textarea></div>
+    <div class="field"><label>Перевод</label><textarea id="translation" placeholder="Вставь перевод…"></textarea></div>
+    <div class="field"><label>Слова, выражения и заметки</label><textarea id="notes" style="min-height:110px" placeholder="Новые слова, транскрипция, объяснения выражений…"></textarea></div>
+   </form>
+   <div id="viewer" class="hidden">
+    <div class="split"><div><h2 id="vTitle"></h2><div class="sub" id="vMeta"></div></div><button id="editTrack">Редактировать</button></div>
+    <div class="tabs"><button class="active" data-tab="pair">Оригинал + перевод</button><button data-tab="original">Оригинал</button><button data-tab="translation">Перевод</button><button data-tab="notes">Заметки</button></div>
+    <div id="vPair" class="lyrics"></div><div id="vOriginal" class="lyrics hidden"></div><div id="vTranslation" class="lyrics hidden"></div><div id="vNotes" class="note hidden"></div>
+   </div>
+  </section>
+ </main>
+ <p class="status" style="margin-top:18px">Совет: экспортируй резервную копию данных из Supabase время от времени. Доступ к библиотеке защищается аккаунтом.</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let client=null,user=null,tracks=[],selected=null,editing=false;
+ const cfg=()=>({url:localStorage.getItem('ml_url')||'',key:localStorage.getItem('ml_key')||''});
+ function msg(t){$('authMsg').textContent=t}
+ function showSetup(open=true){$('setup').classList.toggle('hidden',!open);$('sbUrl').value=cfg().url;$('sbKey').value=cfg().key}
+ function initClient(){let c=cfg();if(!c.url||!c.key){showSetup(true);$('auth').classList.add('hidden');return false}
+  client=window.supabase.createClient(c.url,c.key);showSetup(false);$('auth').classList.remove('hidden');return true}
+ function clean(s){return (s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+ async function refresh(){let {data,error}=await client.from('songs').select('*').order('updated_at',{ascending:false});if(error){alert('Не удалось загрузить песни: '+error.message);return}tracks=data||[];renderList();if(selected){let t=tracks.find(x=>x.id===selected);if(t)showTrack(t);else resetView()}}
+ function renderList(){let q=$('search').value.toLowerCase();let arr=tracks.filter(t=>(t.title+' '+(t.artist||'')).toLowerCase().includes(q));$('trackList').innerHTML='';arr.forEach(t=>{let b=document.createElement('button');b.className='track'+(t.id===selected?' active':'');b.innerHTML='<strong>'+clean(t.title)+'</strong><small>'+clean(t.artist||'Без исполнителя')+(t.year?' · '+clean(t.year):'')+'</small>';b.onclick=()=>{selected=t.id;showTrack(t);renderList()};$('trackList').appendChild(b)});$('count').textContent='Треков: '+tracks.length}
+ function resetView(){$('welcome').classList.remove('hidden');$('editor').classList.add('hidden');$('viewer').classList.add('hidden');selected=null}
+ function showTrack(t){$('welcome').classList.add('hidden');$('editor').classList.add('hidden');$('viewer').classList.remove('hidden');$('vTitle').textContent=t.title;$('vMeta').textContent=[t.artist,t.album,t.year,t.language,t.genre].filter(Boolean).join(' · ');$('vOriginal').textContent=t.original||'Оригинал пока не добавлен.';$('vTranslation').textContent=t.translation||'Перевод пока не добавлен.';$('vNotes').textContent=t.notes||'Заметок пока нет.';$('vPair').textContent=(t.original||'')+'\n\n——————————————\n\n'+(t.translation||'');setTab('pair')}
+ function setTab(tab){document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));['Pair','Original','Translation','Notes'].forEach(n=> $('v'+n).classList.toggle('hidden',n.toLowerCase()!==tab))}
+ function formData(){return {title:$('title').value.trim(),artist:$('artist').value.trim(),album:$('album').value.trim(),year:$('year').value.trim(),language:$('language').value.trim(),genre:$('genre').value.trim(),original:$('original').value,translation:$('translation').value,notes:$('notes').value}}
+ function fillForm(t={}){['title','artist','album','year','language','genre','original','translation','notes'].forEach(k=>$(k).value=t[k]||'');$('editorHeading').textContent=t.id?'Редактирование песни':'Новая песня';$('deleteTrack').classList.toggle('hidden',!t.id)}
+ function edit(t){editing=true;$('viewer').classList.add('hidden');$('welcome').classList.add('hidden');$('editor').classList.remove('hidden');fillForm(t||{})}
+ $('settingsBtn').onclick=()=>showSetup(true);$('closeSetup').onclick=()=>showSetup(false);
+ $('saveSetup').onclick=()=>{let u=$('sbUrl').value.trim(),k=$('sbKey').value.trim();if(!u||!k){alert('Заполни оба поля');return}localStorage.setItem('ml_url',u);localStorage.setItem('ml_key',k);initClient()};
+ $('signIn').onclick=async()=>{let {error}=await client.auth.signInWithPassword({email:$('email').value,password:$('password').value});msg(error?error.message:'Вход выполнен.')};
+ $('signUp').onclick=async()=>{let {error}=await client.auth.signUp({email:$('email').value,password:$('password').value});msg(error?error.message:'Аккаунт создан. Если включено подтверждение email, проверь почту.')};
+ $('logoutBtn').onclick=async()=>{await client.auth.signOut()};
+ $('newTrack').onclick=()=>{selected=null;edit({})};$('editTrack').onclick=()=>edit(tracks.find(t=>t.id===selected));$('search').oninput=renderList;
+ $('editor').onsubmit=async e=>{e.preventDefault();let row={...formData(),user_id:user.id,updated_at:new Date().toISOString()};let result=selected?await client.from('songs').update(row).eq('id',selected).select().single():await client.from('songs').insert(row).select().single();if(result.error){alert('Ошибка сохранения: '+result.error.message);return}selected=result.data.id;await refresh();$('editor').classList.add('hidden');showTrack(tracks.find(t=>t.id===selected));renderList()};
+ $('deleteTrack').onclick=async()=>{if(!selected||!confirm('Удалить эту песню?'))return;let {error}=await client.from('songs').delete().eq('id',selected);if(error){alert(error.message);return}await refresh();resetView()};
+ document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+ async function start(){if(!initClient())return;let {data}=await client.auth.getSession();user=data.session?.user||null;client.auth.onAuthStateChange((_e,s)=>{user=s?.user||null;renderAuth()});renderAuth()}
+ async function renderAuth(){let logged=!!user;$('auth').classList.toggle('hidden',logged);$('app').classList.toggle('hidden',!logged);$('logoutBtn').classList.toggle('hidden',!logged);$('userLabel').textContent=logged?user.email:'';if(logged)await refresh();else{tracks=[];renderList();resetView()}}
+ start();
+})();
+</script>
+</body></html>
